@@ -656,4 +656,57 @@ $$
 
 ![current_density_comparison_16x16](img\current_density_comparison_16x16.png)
 
-# 
+![current_density_comparison_64x64](img\current_density_comparison_16x16.png)
+
+上面最后一张图片是 $64\times 64$ 的采样点，可以看到采样点数越多，傅里叶变换和反演后对电流的扫描并不会越来越好，特别是和参考电流回路的电流相比，该传感器计算后的结果未免太平滑了，丢失了很多高频信息。
+
+这里我先做了个SNR信噪比估计，发现该模型只有 96dB 看起来十分干净（毕竟是仿真），边角不够锐，并不是因为算法被噪声干扰了，而是因为代表**锐利边角**的高频空间信息，在 $z=5\text{mm}$ 的物理距离传播中，已经衰减得连 95 dB 的干净环境都拯救不回来。
+
+在频域中，补偿高度 $z$ 的反演算子是 $e^{kz}$，其中 $k$ 是空间频率。对于网格间距 $a = 0.675\text{mm}$，所能解析的最大空间频率（奈奎斯特极限）大约是 $k_{max} = \pi / a \approx 4654 \text{ rad/m}$。当高度 $z = 5\text{mm}$ 时，对于最高频的边角细节，磁场的物理衰减是：
+
+$$
+e^{-k_{max} z} = e^{-4654 \times 0.005} = e^{-23.27} \approx 7.8 \times 10^{-11}
+$$
+
+这意味着，走线边角的真实高频信号，到达传感器时已经被缩小了 $10^{10}$ 倍！即便你的全局 SNR 高达 95 dB（噪声功率约为信号的 $10^{-9.5}$），那些最极端的边角信号也已经沉没在了数值噪声或浮点误差的基底之下。
+
+下面我们尝试使用更合理的局部的SNR构建 Wiener 因子，
+
+$$
+W(k) = \frac{e^{kz}}{1 + \frac{1}{\alpha(k_x, k_y)} e^{2kz}}
+$$
+
+这里 $\alpha(k_x, k_y)$ 为一个随 $(k_x, k_y)$ 动态变化的矩阵 ：
+
+$$
+\alpha(k_x, k_y) = \frac{S_{noise}(k_x, k_y)}{S_{signal}(k_x, k_y)}
+$$
+
+具体地，
+
+$$
+\mathbf{\alpha} = \begin{bmatrix}
+\frac{S_{noise}(-k_m, -k_m)}{S_{signal}(-k_m, -k_m)} & \dots & \frac{S_{noise}(-k_m, 0)}{S_{signal}(-k_m, 0)} & \dots & \frac{S_{noise}(-k_m, k_m)}{S_{signal}(-k_m, k_m)} \\
+\vdots & \ddots & \vdots & \ddots & \vdots \\
+\frac{S_{noise}(0, -k_m)}{S_{signal}(0, -k_m)} & \dots & \frac{S_{noise}(0, 0)}{S_{signal}(0, 0)} & \dots & \frac{S_{noise}(0, k_m)}{S_{signal}(0, k_m)} \\
+\vdots & \ddots & \vdots & \ddots & \vdots \\
+\frac{S_{noise}(k_m, -k_m)}{S_{signal}(k_m, -k_m)} & \dots & \frac{S_{noise}(k_m, 0)}{S_{signal}(k_m, 0)} & \dots & \frac{S_{noise}(k_m, k_m)}{S_{signal}(k_m, k_m)}
+\end{bmatrix}
+$$
+
+
+这里 $S(k_x,k_y)$ 表示功率谱密度：
+- 对于分母的 $S_{signal}(k_x, k_y)$ 信号功率密度，就是对插值后的 $B_z$ 矩阵做二维 FFT，然后取模的平方: $$S_{signal}(k_x, k_y) = |\mathcal{F}_{2D}\{B_z(x, y)\}|^2$$
+- 对于分子的 $S_{noise}(k_x, k_y)$ 噪声功率密度，包括传感器的热噪声、ADC 的量化噪声、以及作RBF插值时引入的数值噪声。但是对于仿真来说，这里采取在所有频率上的分布是均匀的白噪声，即 $$\mathbf{S}_{noise} = \sigma^2_{noise} \cdot \mathbf{1}_{N \times N}$$
+
+针对 `64×64`、`a=0.675mm`、回路高度 `z=5mm` 的仿真，我们额外测试了基于局部频带 `SNR` 的经验 Wiener 反演，并对不同的 `beta` 参数做了扫描。结论是：在当前这个高信噪比、纯仿真的环境里，加入 Wiener 滤波并没有带来实质性的改善，最佳结果对应的 `beta` 已经退化到了非常小的量级，视觉上和不加 Wiener 的结果几乎没有区别。
+
+这说明目前边角不够锐利的主要原因，并不是随机噪声，而是高频空间信息在 `z=5mm` 的传播过程中发生了显著衰减。也就是说，瓶颈更偏向物理上的高频丢失，以及采样/插值阶段对高频细节的抹平，而不是反演端缺少一个更强的滤波器。
+
+因此目前代码中先不启用 Wiener 滤波和单独的 `SNR` 估计逻辑，后续等到实物测试阶段，再结合真实传感器噪声、ADC 量化误差和布线寄生效应重新评估这个问题会更有意义。
+
+![wiener_beta_sweep_statistics.png](img\wiener_beta_sweep_statistics.png)
+
+
+# 电路图
+

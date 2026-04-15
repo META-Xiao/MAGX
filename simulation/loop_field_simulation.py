@@ -131,6 +131,11 @@ def invert_current_from_bz(bz_grid, dx_m, dy_m, d_m):
     return jx, jy
 
 
+# Empirical Wiener inversion is intentionally disabled for now.
+# def invert_current_from_bz_wiener_empirical(...):
+#     ...
+
+
 def current_sheet_approximation(bx_grid, by_grid):
     kx = -(2.0 / MU0) * by_grid
     ky = (2.0 / MU0) * bx_grid
@@ -313,6 +318,10 @@ def plot_current_heatmaps(
     fig.savefig(output_path, dpi=220, bbox_inches="tight")
     plt.close(fig)
 
+# Beta sweep plotting is intentionally disabled for now.
+# def plot_beta_sweep_statistics(...):
+#     ...
+
 
 def plot_z_sweep_statistics(z_mm, sensor_nrmse, physical_nrmse, sensor_mae, physical_mae, sensor_corr, physical_corr, output_path):
     fig, axes = plt.subplots(3, 1, figsize=(9, 12), constrained_layout=True)
@@ -441,6 +450,7 @@ def main():
 
     sensor_jx, sensor_jy = invert_current_from_bz(dense_b_interp[:, :, 2], dx_m=dx_m, dy_m=dy_m, d_m=sensor_to_current_m)
     physical_jx, physical_jy = invert_current_from_bz(dense_b_true[:, :, 2], dx_m=dx_m, dy_m=dy_m, d_m=sensor_to_current_m)
+    # Signal-to-noise estimation is intentionally disabled for now.
     sheet_sensor_kx, sheet_sensor_ky = current_sheet_approximation(
         dense_b_interp[:, :, 0],
         dense_b_interp[:, :, 1],
@@ -567,6 +577,7 @@ def main():
         sheet_sensor_ky=sheet_sensor_ky,
         output_path=output_dir / "current_density_comparison.png",
     )
+    # Wiener beta sweep is intentionally disabled for now.
 
     # Height sweep statistics plot is intentionally disabled for now.
     # plot_z_sweep_statistics(

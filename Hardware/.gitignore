@@ -1,0 +1,4 @@
+# Keep only the JLCEDA project archive in the public repository.
+*
+!/.gitignore
+!/MagDetect.epro

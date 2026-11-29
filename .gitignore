@@ -1,5 +1,4 @@
 tmp/
-simulation/
 
 # Keep only the distributable assembly archive and the editable FreeCAD project.
 Assembly/preview/

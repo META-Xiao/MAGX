@@ -1,0 +1,49 @@
+<header>
+  <h1>MAGX 磁场阵列</h1>
+  <label>串口 <select id="port" v-model="port" :disabled="busy || pending">
+    <option v-if="!ports.length" value="">未找到串口</option>
+    <option v-for="item in ports" :key="item.path" :value="item.path" :title="item.manufacturer">{{ item.path }}</option>
+  </select></label>
+  <button class="icon" id="refresh" title="刷新串口" aria-label="刷新串口" :disabled="busy || pending" @click="refresh"><img :src="icon('refresh-cw')" alt=""></button>
+  <button id="start" :disabled="!port || busy || pending" @click="command('start')"><img :src="icon('play')" alt="">开始</button>
+  <button id="stop" :disabled="!busy || pending" @click="command('stop')"><img :src="icon('square')" alt="">停止</button>
+  <button id="rebaseline" title="重新采集 20 秒静态基线" :disabled="!running || pending" @click="command('rebaseline')"><img :src="icon('rotate-ccw')" alt="">重采静态</button>
+  <label class="baseline-toggle" title="取消勾选后显示原始磁场"><input id="subtract-baseline" type="checkbox" v-model="subtractBaseline">扣除静态基线</label>
+</header>
+<main>
+  <div class="telemetry">
+    <span class="mode"><i id="signal" :data-mode="frame.mode"></i><span id="mode" role="status">{{ modeText }}</span></span>
+    <span class="stat">有效探头 <strong>{{ frame.valid ?? '–' }} / 54</strong></span>
+    <span class="stat">接收 <strong>{{ frame.hz?.toFixed(1) ?? '–' }}</strong> FPS</span>
+    <span class="stat">缺帧 <strong>{{ frame.gaps ?? '–' }}</strong></span>
+  </div>
+  <div v-if="error || frame.error" class="notice" role="alert">{{ error || frame.error }}</div>
+  <details v-if="diagnostics.length" id="diagnostics">
+    <summary>
+      探头诊断 · {{ frame.protocol }} · 本帧 {{ badCount }} 个无效
+      <span v-for="d in currentFaults" :key="d.key" class="fault-type fault-summary"
+        :style="{'--fault-color': d.color}" :title="d.current.join('、')">{{ d.key === 'unknown' && frame.protocol === 'MXF1' ? '固件未上报原因' : d.label }} {{ d.current.length }}</span>
+    </summary>
+    <table>
+      <thead><tr><th>原因</th><th>本帧</th><th>本次采样累计</th></tr></thead>
+      <tbody><tr v-for="d in diagnostics" :key="d.key">
+        <th scope="row" class="fault-type" :style="{'--fault-color': d.color}">{{ d.label }}</th>
+        <td>{{ d.current.join('、') || '–' }}</td>
+        <td>{{ d.counts || '–' }}</td>
+      </tr></tbody>
+    </table>
+  </details>
+  <section id="plot" aria-label="磁场三维视图">
+    <span id="field-label">|B| · µT</span>
+    <button id="reset" class="icon" title="重置视角" aria-label="重置视角" @click="reset"><img :src="icon('rotate-ccw')" alt=""></button>
+    <div id="fault-tags" aria-hidden="true"></div>
+  </section>
+  <footer>
+    <div class="legend"><span id="scale-caption">色标 · µT</span><div class="scale" role="group" aria-labelledby="scale-caption">
+      <div class="ramp"></div>
+      <div class="scale-ticks"><span v-for="n in 5" :key="n" class="scale-tick" :style="{ left: `${(n - 1) * 25}%` }" hidden></span></div>
+    </div></div>
+    <span class="legend"><i class="missing-swatch"></i>无有效数据</span>
+    <span class="key"><b class="axis-x">X</b><b class="axis-y">Y</b><b class="axis-z">Z</b> / 毫米</span>
+  </footer>
+</main>

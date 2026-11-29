@@ -1,0 +1,25 @@
+{
+  "name": "magx-desktop",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "build": "node compile-ui.js",
+    "prestart": "npm run build",
+    "start": "electron .",
+    "predemo": "npm run build",
+    "demo": "electron . --demo",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "d3-polygon": "3.0.1",
+    "lucide-static": "0.468.0",
+    "ml-matrix": "6.12.1",
+    "serialport": "13.0.0",
+    "three": "0.179.1",
+    "vue": "3.5.45"
+  },
+  "devDependencies": {
+    "electron": "42.0.0"
+  }
+}

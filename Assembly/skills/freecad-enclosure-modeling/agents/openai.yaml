@@ -1,3 +1,0 @@
-interface:
-  display_name: "FreeCAD Assembly Enclosure"
-  short_description: "Model and revise printable enclosure parts in an Assembly file"

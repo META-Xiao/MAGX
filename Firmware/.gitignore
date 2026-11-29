@@ -1,0 +1,11 @@
+build/
+.venv/
+__pycache__/
+serial_logs/
+.vscode/
+.micropico
+
+# Local MicroPython captures and rendered plots.
+micropython/testMagArray/mag_*.bin
+micropython/testMagArray/mag_*.csv
+micropython/testMagArray/mag_*.gif

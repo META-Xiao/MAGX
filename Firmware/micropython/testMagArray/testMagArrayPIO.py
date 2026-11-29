@@ -45,7 +45,8 @@ def clock_phase():
     wrap()
 
 
-def waveform(gpio, recover=False):
+def waveform(gpio, recover=False, register=CHIP_ID_REG, read_len=1,
+             write_value=None, active_sda=SDA_MASK):
     # Four phases per bit: SCL falls, SDA changes, SCL rises, sample.
     # The other five SCL lines stay driven low, including during START/STOP.
     high = SCL_MASK ^ (1 << gpio)
@@ -72,13 +73,13 @@ def waveform(gpio, recover=False):
         phase(SCL_MASK)
         phase(high)
         phase(high, True)  # SDA must be released before START.
-        phase(high | SDA_MASK)
-        phase(high | SDA_MASK)
-        prev_sda = SDA_MASK
+        phase(high | active_sda)
+        phase(high | active_sda)
+        prev_sda = active_sda
 
     def send_byte(value):
         for bit in range(7, -1, -1):
-            pulse(0 if value & (1 << bit) else SDA_MASK)
+            pulse(0 if value & (1 << bit) else active_sda)
         pulse(0)  # Slave ACK; sample the nine lines independently.
 
     if recover:
@@ -87,17 +88,21 @@ def waveform(gpio, recover=False):
     else:
         start()
         send_byte(ADDRESS << 1)
-        send_byte(CHIP_ID_REG)
-        start()  # Repeated START.
-        send_byte((ADDRESS << 1) | 1)
-        for _ in range(8):
-            pulse(0)
-        pulse(0)  # Master NACK; do not drive any SDA low.
+        send_byte(register)
+        if write_value is not None:
+            send_byte(write_value)
+        else:
+            start()  # Repeated START.
+            send_byte((ADDRESS << 1) | 1)
+            for byte in range(read_len):
+                for _ in range(8):
+                    pulse(0)
+                pulse(active_sda if byte + 1 < read_len else 0)
 
     phase(SCL_MASK | prev_sda)
-    phase(SCL_MASK | SDA_MASK)
-    phase(high | SDA_MASK)
-    phase(high | SDA_MASK)
+    phase(SCL_MASK | active_sda)
+    phase(high | active_sda)
+    phase(high | active_sda)
     phase(high)  # STOP: release SDA with SCL still high.
     phase(high)
     phase(high, True)
@@ -161,6 +166,14 @@ def exchange(sm, tx, rx, tx_ctrl, rx_ctrl, packet, samples):
             raise OSError("PIO DMA timeout; scanner stopped")
     if rx.count or tx.count:
         raise OSError("PIO DMA transfer incomplete; scanner stopped")
+
+
+def release_pins(pins):
+    # Return the mux to SIO with SDA released before releasing the clocks.
+    for gpio in SCL_GPIOS:
+        pins[gpio].init(Pin.OPEN_DRAIN, pull=None, value=0)
+    for gpio in SDA_GPIOS + SCL_GPIOS:
+        pins[gpio].init(Pin.IN, pull=None)
 
 
 def scan(capture_row, recover_row, samples, round_number):
@@ -259,11 +272,7 @@ def main():
             tx.close()
         if rx is not None:
             rx.close()
-        # Return the mux to SIO with SDA released before releasing the clocks.
-        for gpio in SCL_GPIOS:
-            pins[gpio].init(Pin.OPEN_DRAIN, pull=None, value=0)
-        for gpio in SDA_GPIOS + SCL_GPIOS:
-            pins[gpio].init(Pin.IN, pull=None)
+        release_pins(pins)
 
 
 if __name__ == "__main__":

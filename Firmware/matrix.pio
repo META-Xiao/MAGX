@@ -1,0 +1,15 @@
+.program matrix_phase
+; Bits 0..14 drive low via output enable; bit 15 requests a sample.
+; Both paths take seven cycles. Data latches are held at zero.
+.wrap_target
+phase:
+    pull block
+    out pindirs, 15
+    out x, 1
+    jmp !x no_sample
+    in pins, 15
+    push block
+    jmp phase
+no_sample:
+    nop [2]
+.wrap
